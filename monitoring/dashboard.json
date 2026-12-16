@@ -11,7 +11,7 @@
   "title": "Churn API Monitoring",
   "uid": "churn-api-monitoring",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "30s",
   "time": {
     "from": "now-1h",
@@ -35,7 +35,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(http_requests_total{namespace=\"churn\"}[5m]))",
+          "expr": "sum(rate(http_requests_total{path=\"/predict\"}[1m]))",
           "legendFormat": "Request Rate (RPS)"
         }
       ],
@@ -63,7 +63,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace=\"churn\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{path=\"/predict\"}[5m])))",
           "legendFormat": "p95 Latency"
         }
       ],
@@ -91,13 +91,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * (sum(rate(http_requests_total{namespace=\"churn\",status=~\"5..\"}[5m])) or vector(0)) / sum(rate(http_requests_total{namespace=\"churn\"}[5m]))",
+          "expr": "(sum(rate(http_requests_total{path=\"/predict\",status=~\"5..\"}[5m])) or vector(0)) / sum(rate(http_requests_total{path=\"/predict\"}[5m]))",
           "legendFormat": "Error Rate (%)"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percent"
+          "unit": "percentunit"
         },
         "overrides": []
       }
@@ -105,7 +105,7 @@
     {
       "id": 4,
       "title": "Prediction Distribution",
-      "type": "timeseries",
+      "type": "heatmap",
       "gridPos": {
         "x": 12,
         "y": 9,
@@ -119,8 +119,9 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (le) (increase(churn_prediction_probability_bucket{namespace=\"churn\"}[5m]))",
-          "legendFormat": "{{le}}"
+          "expr": "sum by (le) (rate(churn_prediction_probability_bucket[5m]))",
+          "legendFormat": "{{le}}",
+          "format": "heatmap"
         }
       ],
       "fieldConfig": {
@@ -128,6 +129,9 @@
           "unit": "short"
         },
         "overrides": []
+      },
+      "options": {
+        "calculate": false
       }
     }
   ]
