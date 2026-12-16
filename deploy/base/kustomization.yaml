@@ -11,4 +11,4 @@ resources:
   - servicemonitor.yaml
 images:
   - name: ghcr.io/sallyalhamdan/ai381-lab3
-    newTag: fe672d1
+    newTag: 68b038b
