@@ -6,7 +6,7 @@ name: llm-image
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, lab6]
     paths: ["llm/Dockerfile", ".github/workflows/llm-image.yml"]
 
 permissions:
