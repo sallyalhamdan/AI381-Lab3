@@ -1,10 +1,36 @@
 #!/usr/bin/env bash
 # Run from the repository root with the Part 1 gateway listening on port 8001.
 set -euo pipefail
-if [[ -x ../ai381-lab6-venv/bin/python ]]; then
-  export PATH="$PWD/../ai381-lab6-venv/bin:$PATH"
-fi
-python -c "import mlflow,openai,uvicorn"
+check_deps() {
+  "$1" -c 'import mlflow, openai, uvicorn, fastapi, sklearn, pandas, prometheus_client'
+}
+choose_python() {
+  local py envdir
+  for py in "${VIRTUAL_ENV:-/nonexistent}/bin/python" "$PWD/../ai381-lab6-venv/bin/python" \
+    "$PWD/.venv/bin/python" "$PWD/.venv-lab6/bin/python" "$HOME/ai381-lab6-venv/bin/python" \
+    "$(command -v python || true)" "$(command -v python3 || true)"; do
+    [[ -x "$py" ]] || continue
+    if check_deps "$py" 2>/dev/null; then
+      export PATH="${py%/*}:$PATH"
+      PY="$py"
+      return 0
+    fi
+  done
+  if [[ ${1:-} != --setup ]]; then
+    echo "No ready environment found. Use bash lab6/demo.sh --setup" >&2
+    return 1
+  fi
+  py=$(command -v python3.12 || command -v python3)
+  envdir=$(mktemp -d /tmp/ai381-lab6.XXXXXXXX)
+  echo "Installing into $envdir only. To reuse: source $envdir/bin/activate"
+  "$py" -m venv "$envdir"
+  export PATH="$envdir/bin:$PATH"
+  PY="$envdir/bin/python"
+  TMPDIR="$envdir" "$PY" -m pip install --no-cache-dir -q -r requirements-dev.txt -r requirements-llm.txt
+  check_deps "$PY"
+}
+choose_python "$@"
+echo "Python: $PY"
 export LLM_BASE_URL=http://127.0.0.1:8001/v1
 curl --max-time 10 -fsS "$LLM_BASE_URL/models" | grep -F 'qwen2.5:3b'
 mkdir -p reports
@@ -29,7 +55,7 @@ if command -v kubectl >/dev/null && kubectl --context minikube --request-timeout
   pid=$!
 else
   echo 'Minikube service unavailable. Using the repository API with its saved model locally.'
-  MODEL_DIR=artifacts python -m uvicorn src.app.main:app --host 127.0.0.1 --port 18080 >"$out/api.log" 2>&1 &
+  MODEL_DIR=artifacts "$PY" -m uvicorn src.app.main:app --host 127.0.0.1 --port 18080 >"$out/api.log" 2>&1 &
   pid=$!
 fi
 for i in {1..45}; do
@@ -38,7 +64,7 @@ for i in {1..45}; do
   sleep 1
 done
 test -s "$out/health.json" || { cat "$out/api.log"; exit 1; }
-python - <<'PY'
+"$PY" - <<'PY'
 from llm import agent
 import json
 
@@ -60,7 +86,7 @@ if not any("churn_probability" in t["result"] for t in result["tool_calls"]):
 if not any("churn_probability" in t["result"] for t in result["tool_calls"]):
     print("No successful tool call. Check the trace before recording checkpoint 3.")
 PY
-echo "View traces in another terminal: mlflow ui --backend-store-uri $MLFLOW_TRACKING_URI --port 5000"
+echo "View traces in another terminal: $PY -m mlflow ui --backend-store-uri $MLFLOW_TRACKING_URI --port 5000"
 curl -fsS http://127.0.0.1:8001/metrics >"$out/metrics.txt"
 grep -E '^llm_(generation_tokens_total|requests_total|request_latency_seconds_count)' "$out/metrics.txt" || true
-python -m llm.eval.run_eval --threshold 0.70 --out "$out/evaluation.json"
+"$PY" -m llm.eval.run_eval --threshold 0.70 --out "$out/evaluation.json"

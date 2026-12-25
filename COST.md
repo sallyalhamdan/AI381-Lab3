@@ -70,3 +70,18 @@ listing after pulling the image. Generating the first response may take longer.
 Scaling to zero avoids idle replica compute but the next request waits for startup.
 A hosted API can cost less for intermittent traffic when per-token charges are
 below the cost of maintaining a ready replica between requests.
+
+### Part 2 measurement — GitHub Actions runner (supplementary)
+
+qwen2.5:3b on 2 vCPU and 4 GiB reached /v1/models after 4 seconds.
+
+| Parallel requests | Part 1 tokens/s | Limited tokens/s | Median TTFT (s) | Worst TTFT (s) | USD/1M |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 4.9 | 12.7 | 0.08 | 0.10 | 4.74 |
+| 4 | 5.3 | 15.1 | 13.37 | 13.67 | 3.98 |
+
+[Runner log](https://github.com/sallyalhamdan/AI381-Lab3/actions/runs/51790603862)
+for image `ghcr.io/sallyalhamdan/ai381-lab3-llm:287526e`. At four concurrent
+requests the estimated unit cost fell while median time to first token rose
+from 0.08 to 13.37 seconds. The two environments differ in hardware and
+serving path, so resource limits alone cannot explain their speed difference.
