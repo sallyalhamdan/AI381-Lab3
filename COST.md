@@ -54,3 +54,19 @@ However, median time to first token increased from 0.21 to
 The results suggest CPU resource contention and request queuing.
 Concurrency 1 provided better responsiveness, while concurrency 4
 slightly improved overall throughput at the expense of latency.
+
+### Part 2 — Option B pricing
+
+The comparison target is qwen2.5:3b with 2 vCPUs and 4 GiB. The lab supplies
+an Azure Container Apps active rate of USD 0.216/hour for this size
+([pricing reference](https://azure.microsoft.com/en-us/pricing/details/container-apps/)).
+This is a reference price, not an Azure invoice or a Codespaces charge.
+Estimated USD per million generated tokens = 60 / aggregate tokens per second.
+Use the unrounded rate for each concurrency level. The Part 1 run used a
+different memory budget, so it cannot supply the limited run's price.
+
+Cold start is measured from container launch to the first successful model
+listing after pulling the image. Generating the first response may take longer.
+Scaling to zero avoids idle replica compute but the next request waits for startup.
+A hosted API can cost less for intermittent traffic when per-token charges are
+below the cost of maintaining a ready replica between requests.
