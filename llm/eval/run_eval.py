@@ -70,6 +70,11 @@ def main() -> int:
     for row in rows:
         out = agent.answer(row["question"], client=client, model=model)
         ok = exact(out["answer"], row["expected"])
+        if row["type"] == "tool":
+            ok = ok and any(
+                call["name"] == "predict_churn" and "churn_probability" in call["result"]
+                for call in out["tool_calls"]
+            )
         score = None if a.no_judge else judge(client, model, row["question"], row["expected"], out["answer"])
         results.append(
             {"id": row["id"], "lang": row["lang"], "type": row["type"], "exact": ok, "judge": score, "answer": out["answer"]}

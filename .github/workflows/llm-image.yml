@@ -24,11 +24,13 @@ jobs:
           df -h /
       - name: Image name from the commit
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-llm:${GITHUB_SHA::7}" >> "$GITHUB_ENV"
-      - name: Build and push (the model download makes the first build slow)
+      - name: Build a single-platform image
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker build -f llm/Dockerfile -t "$IMAGE" llm
-          docker push "$IMAGE"
+          docker build --provenance=false --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -f llm/Dockerfile -t "$IMAGE" llm
+      - name: Publish to GHCR
+        id: publish
+        run: docker push "$IMAGE"
       - name: Where to find it
         run: |
           {
@@ -38,3 +40,12 @@ jobs:
             echo "Run it on your laptop at the cloud size:"
             echo "\`docker run -d --name ai381-llm --cpus 2 --memory 4g --restart unless-stopped -p 8003:11434 $IMAGE\`"
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Measure on the Actions runner (supplementary to the local run)
+        if: ${{ !cancelled() && (steps.publish.outcome == 'success' || steps.publish.outcome == 'failure') }}
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          set -o pipefail
+          echo "### Runner measurement, 2 vCPU and 4 GiB" >> "$GITHUB_STEP_SUMMARY"
+          bash llm/cloud-size.sh "$IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"

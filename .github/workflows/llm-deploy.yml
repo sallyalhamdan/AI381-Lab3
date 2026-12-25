@@ -8,9 +8,6 @@ name: llm-deploy
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["llm/Dockerfile", ".github/workflows/llm-deploy.yml"]
 
 permissions:
   contents: read

@@ -6,5 +6,5 @@
 FROM ollama/ollama:0.40.21
 ARG MODEL=qwen2.5:3b
 ENV LLM_MODEL=${MODEL} OLLAMA_HOST=0.0.0.0:11434 OLLAMA_KEEP_ALIVE=-1 OLLAMA_NUM_PARALLEL=2 OLLAMA_CONTEXT_LENGTH=4096
-RUN ollama serve & pid=$!; sleep 5; ollama pull "$MODEL"; kill $pid
+RUN set -e; ollama serve & pid=$!; sleep 5; ollama pull "$MODEL"; ollama show "$MODEL"; kill "$pid"
 EXPOSE 11434
